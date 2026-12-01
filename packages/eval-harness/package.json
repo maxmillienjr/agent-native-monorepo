@@ -21,7 +21,7 @@
     "zod": "^4.6.6"
   },
   "devDependencies": {
-    "@opentelemetry/sdk-logs": "^0.223.0",
+    "@opentelemetry/sdk-logs": "^0.223.2",
     "@repo/eslint-config": "workspace:*",
     "@repo/tsconfig": "workspace:*",
     "@types/node": "^22.20.5",
