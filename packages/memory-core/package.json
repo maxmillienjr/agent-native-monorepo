@@ -20,7 +20,7 @@
     "@repo/telemetry": "workspace:*",
     "drizzle-orm": "^0.45.4",
     "pg": "^8.23.1",
-    "pgvector": "^0.3.0",
+    "pgvector": "^0.3.1",
     "zod": "^4.6.6"
   },
   "devDependencies": {
