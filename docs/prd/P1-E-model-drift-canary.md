@@ -727,7 +727,17 @@ Acceptance criteria above record, and P1-I owns it as its first measurement
 - **Bit-identity may be too strict.** It held three times over fifteen days for one text.
   If serving nondeterminism appears (a different accelerator, a different batch), the rule
   changes at review to a cosine floor measured from the observed noise. It is not tuned
-  down to make a red run go away.
+  down to make a red run go away. _Amended 2026-12-21:_ it changed at review, and not to a
+  floor. From 2026-12-11 the canary was red every night on `gemini-embedding-001`. Each text
+  came back as either its 2026-09-11 vector or one other vector, the same other every night,
+  at cosines from 0.999758 to 0.999905, in a mix that moved from night to night (17, 12, then
+  0 and 4 of 21 old): a rollout serving two versions, not noise. A probe now holds the
+  recorded vector and any `variants` a committed update acknowledged, and a vector must
+  still match one of them bit for bit, so a third answer is still `changed`. An update adds
+  what it observes as a variant and keeps what it differed from. Three updates on the owner's
+  paid key recorded exactly one variant per text, each with the cosine the nightlies had
+  reported. `eval-live` stayed green throughout: replay serves the recorded vectors, and on
+  the live axis the difference did not move a grader.
 - **Unchecked quota facts.** Whether `models.get` counts against any limit, whether the
   `-latest` alias shares a quota bucket with its target, and the free-tier `embedContent`
   limit have not been checked. Each could change the budget table. The first CI run with the
