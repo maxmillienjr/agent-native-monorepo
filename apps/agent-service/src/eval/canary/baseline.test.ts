@@ -5,6 +5,7 @@ import { EMBEDDING_DIMENSIONS, EMBEDDING_MODEL } from '@repo/memory-core';
 import {
   CANARY_BASELINE_PATH,
   embeddingBaselineFromCassettes,
+  updatedBaseline,
   loadCanaryBaseline,
 } from './baseline.js';
 
@@ -83,5 +84,37 @@ describe('the committed baseline', () => {
     expect(baseline.embedding.source).toContain('021c6f2ebaa2dd67be605dee45f6ece08bc733c5');
     // Pretty-printed with a trailing newline, as the update command writes it.
     expect(readFileSync(CANARY_BASELINE_PATH, 'utf8').endsWith('}\n')).toBe(true);
+  });
+});
+
+describe('updatedBaseline', () => {
+  it('adds a changed vector as a variant and keeps the one it differed from', () => {
+    const baseline = loadCanaryBaseline();
+    const probes = baseline.embedding.probes;
+    const vectors = probes.map((probe, index) => (index === 3 ? 'AAAA' : probe.float32Base64));
+    const observed = {
+      metadata: new Map(),
+      chat: new Map(),
+      embedding: {
+        probe: 'embedding' as const,
+        id: baseline.embedding.model,
+        pinned: true,
+        baseline: baseline.embedding.since,
+        verdict: 'changed' as const,
+        observed: '20 of 21 bit-identical',
+        vectors,
+      },
+    };
+
+    const once = updatedBaseline(baseline, observed, '2026-12-21');
+    expect(once.embedding.since).toBe(baseline.embedding.since);
+    expect(once.embedding.probes[3]?.float32Base64).toBe(probes[3]?.float32Base64);
+    expect(once.embedding.probes[3]?.variants).toEqual([...(probes[3]?.variants ?? []), 'AAAA']);
+    expect(once.embedding.probes[0]).toEqual(probes[0]);
+
+    // A second update that sees the same variant adds nothing.
+    const twice = updatedBaseline(once, observed, '2026-12-21');
+    expect(twice.embedding.probes[3]?.variants).toEqual(once.embedding.probes[3]?.variants);
+    expect(twice.embedding.source).toBe(once.embedding.source);
   });
 });

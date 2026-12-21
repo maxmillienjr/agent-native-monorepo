@@ -50,7 +50,18 @@ export const CanaryBaselineSchema = z.object({
     /** Where the vectors came from, for a reader checking them. */
     source: z.string(),
     probes: z
-      .array(z.object({ taskId: z.string(), text: z.string(), float32Base64: z.string() }))
+      .array(
+        z.object({
+          taskId: z.string(),
+          text: z.string(),
+          float32Base64: z.string(),
+          /**
+           * Other vectors acknowledged for the same text, each by a committed
+           * update. Served bit for bit like the first; see `probeEmbeddings`.
+           */
+          variants: z.array(z.string()).optional(),
+        }),
+      )
       .min(1),
   }),
 });
@@ -128,6 +139,13 @@ export interface CanaryObservations {
  * dated today, and the embedding vectors only if they changed, so an
  * unchanged set keeps the date it has held since.
  *
+ * A changed vector is added to its probe's `variants`, and the vector it
+ * differed from stays acknowledged. From 2026-12-11 `gemini-embedding-001`
+ * answered each text with either its 2026-09-11 vector or one other, the same
+ * other every night, in a mix that moved from night to night (17, 12, then 0
+ * and 4 of 21 old): a rollout serving two versions. Replacing the vector would
+ * have turned the canary red again on any night the old version answered.
+ *
  * What a run did not observe — a 404, a response without `modelVersion`, a
  * probe that was not run — keeps its old entry. An update cannot turn a
  * missing answer into a baseline.
@@ -157,14 +175,16 @@ export function updatedBaseline(
   let embedding = baseline.embedding;
   if (observed.embedding !== undefined && observed.embedding.verdict === 'changed') {
     const vectors = observed.embedding.vectors;
+    const note = `variants acknowledged live on ${today}; `;
     embedding = {
       ...embedding,
-      since: today,
-      source: `re-observed live on ${today}; previously ${embedding.source}`,
-      probes: embedding.probes.map((probe, index) => ({
-        ...probe,
-        float32Base64: vectors[index] ?? probe.float32Base64,
-      })),
+      source: embedding.source.startsWith(note) ? embedding.source : `${note}${embedding.source}`,
+      probes: embedding.probes.map((probe, index) => {
+        const vector = vectors[index];
+        const known = [probe.float32Base64, ...(probe.variants ?? [])];
+        if (vector === undefined || known.includes(vector)) return probe;
+        return { ...probe, variants: [...(probe.variants ?? []), vector] };
+      }),
     };
   }
 

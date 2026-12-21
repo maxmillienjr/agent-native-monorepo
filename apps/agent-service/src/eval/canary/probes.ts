@@ -378,6 +378,8 @@ export interface EmbeddingProbe {
   readonly text: string;
   /** The recorded vector, as the cassette stores it: L2-normalised, float32, little-endian. */
   readonly float32Base64: string;
+  /** Other vectors acknowledged for this text by a committed update. */
+  readonly variants?: readonly string[];
 }
 
 export interface EmbeddingBaseline {
@@ -417,6 +419,12 @@ export function cosine(a: readonly number[], b: readonly number[]): number {
  * The rule is identity, not a cosine floor: identity is what was measured
  * (P1-E, Problem). If serving noise ever appears the rule changes at review,
  * with the noise measured; it is not tuned down to make a red run go away.
+ *
+ * Identity with any acknowledged vector: the recorded one or one of the
+ * probe's `variants`. That change was made at review on 2026-12-21, with the
+ * serving measured: from 2026-12-11 each text came back as one of exactly two
+ * vectors, never a third, so a set of known answers keeps the check bit-exact
+ * where a cosine floor would not (`updatedBaseline`).
  */
 export async function probeEmbeddings(
   embed: (text: string) => Promise<number[]>,
@@ -428,7 +436,7 @@ export async function probeEmbeddings(
   for (const [index, probe] of baseline.probes.entries()) {
     const observed = encodeFloat32Base64(await embed(probe.text));
     vectors.push(observed);
-    if (observed !== probe.float32Base64) {
+    if (observed !== probe.float32Base64 && !(probe.variants ?? []).includes(observed)) {
       differing.push({
         index,
         taskId: probe.taskId,

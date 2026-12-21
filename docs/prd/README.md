@@ -2,7 +2,7 @@
 
 ## Where things stand
 
-_Last updated 2026-11-26. If this section is more than a few weeks stale, trust the code
+_Last updated 2026-12-21. If this section is more than a few weeks stale, trust the code
 over it and update it._
 
 **The nightlies since the switch, 2026-11-10 to 11-14: two green, three red, for two causes
@@ -44,6 +44,16 @@ the tag `recording/p3g-wording-a-2026-11-09`. The prior-auth re-record on the ow
 key at `5b35f94` has 0 wrongful approvals of 16, 0 unnecessary referrals of 8, and no known
 failure in the baseline. It cost 85 paid calls in all, about $0.11. _Since 2026-11-17 the committed
 set is a later re-record (below), which passes 22 of 24._
+
+**The canary was red every night from 2026-12-11 to 12-21, and it was right.**
+`gemini-embedding-001` began answering each of the canary's 21 texts with either its
+2026-09-11 vector or one other, the same other every night, at cosines from 0.999758 to
+0.999905: a rollout serving two versions behind the pinned id. Every other job stayed green
+apart from three provider-503 aborts of the prior-auth slice (12-07, 12-09, 12-21), down
+from seven in seven nights before the spaced retry. The canary now accepts a vector that
+matches any acknowledged answer bit for bit, and the baseline holds both answers for each
+text, recorded by three updates on the owner's paid key (P1-E, amended 2026-12-21; STATUS
+row 24). Replay serves recorded vectors, so no cassette changes.
 
 **Every nightly from 2026-11-20 to 11-26 was red, for one cause.** The rotation's prior-auth
 slice aborted on a `gemini-3.5-flash-lite` 503 each night, after 2 to 19 of its 24 trials,
