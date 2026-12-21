@@ -205,4 +205,32 @@ describe('probeEmbeddings', () => {
     );
     expect(result.vectors).toHaveLength(21);
   });
+
+  it('reads a vector that matches an acknowledged variant as unchanged, and a third as changed', async () => {
+    // The serving of 2026-12-11 onward: each text answered by one of two known
+    // vectors. A third is still a change.
+    const state = healthyState();
+    const second = rawVector('probe text 4');
+    second[100] = second[100]! + 0.5;
+    state.vectors['probe text 4'] = second;
+    vi.stubGlobal('fetch', fakeFetch(state).fetch);
+    const first = await probeEmbeddings(createGeminiEmbedder('fake-key'), testBaseline().embedding);
+    const acknowledged = {
+      ...testBaseline().embedding,
+      probes: testBaseline().embedding.probes.map((probe, index) =>
+        index === 4 ? { ...probe, variants: [first.vectors[4]!] } : probe,
+      ),
+    };
+
+    const again = await probeEmbeddings(createGeminiEmbedder('fake-key'), acknowledged);
+    expect(again.verdict).toBe('unchanged');
+    expect(again.observed).toBe('21 of 21 bit-identical');
+
+    const third = rawVector('probe text 4');
+    third[200] = third[200]! + 0.5;
+    state.vectors['probe text 4'] = third;
+    const changed = await probeEmbeddings(createGeminiEmbedder('fake-key'), acknowledged);
+    expect(changed.verdict).toBe('changed');
+    expect(changed.observed).toBe('20 of 21 bit-identical');
+  });
 });
